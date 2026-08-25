@@ -11191,6 +11191,35 @@ describe('QwenAgent MCP SSE/HTTP support', () => {
     await agentPromise;
   });
 
+  it('qwen/settings core handlers use the active worktree without cwd', async () => {
+    const settings = makeCoreSettings();
+    const worktreeDir = '/worktrees/feature';
+    mockConfig = {
+      ...mockConfig,
+      getTargetDir: vi.fn().mockReturnValue(worktreeDir),
+    } as unknown as Config;
+    const { agent, agentPromise } = await bootCoreSettingsAgent(settings);
+    vi.mocked(loadSettings).mockClear();
+
+    await agent.extMethod('qwen/settings/getCore', {});
+    expect(loadSettings).toHaveBeenLastCalledWith(worktreeDir);
+
+    await agent.extMethod('qwen/settings/setCoreValue', {
+      scope: 'workspace',
+      key: 'tools.approvalMode',
+      value: 'auto',
+    });
+    expect(loadSettings).toHaveBeenLastCalledWith(worktreeDir);
+    expect(settings.setValue).toHaveBeenCalledWith(
+      SettingScope.Workspace,
+      'tools.approvalMode',
+      'auto',
+    );
+
+    mockConnectionState.resolve();
+    await agentPromise;
+  });
+
   it('qwen/settings/setCoreValue clears model.baseUrl when setting model.name', async () => {
     const settings = makeCoreSettings();
     const { agent, agentPromise } = await bootCoreSettingsAgent(settings);
